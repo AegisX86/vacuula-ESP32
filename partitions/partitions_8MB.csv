@@ -1,0 +1,12 @@
+# Name,   Type, SubType, Offset,   Size,     Flags
+# 8 MB flash: two OTA app slots, 64 KB of settings (written by the web
+# flasher, see src/core/settings.h) and ~2.9 MB LittleFS for robots/runs.
+# The settings came out of the end of app1 in 0.4.0, so LittleFS kept its
+# place and nothing stored was lost.
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x280000,
+app1,     app,  ota_1,   0x290000, 0x270000,
+settings, data, 0x40,    0x500000, 0x10000,
+spiffs,   data, spiffs,  0x510000, 0x2E0000,
+coredump, data, coredump,0x7F0000, 0x10000,

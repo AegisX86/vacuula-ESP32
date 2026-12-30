@@ -1,0 +1,384 @@
+<!doctype html>
+<!--
+  Vacuula ESP32, /esp diagnostics page
+  Author: Aigis (P.R_Aigis), 2026
+  Compiled into the firmware by scripts/prebuild.py. Everything shown that
+  came from a robot goes through esc() or textContent before it reaches the page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vacuula ESP32</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --text: #1b1f24; --muted: #667080; --line: #e3e6ea;
+  --accent: #3b5bdb; --accent-soft: #e7ecff; --ok: #2b8a3e; --ok-soft: #e6f4ea;
+  --bad: #c92a2a; --bad-soft: #fdecec; --warn: #b7791f; --code: #f6f7f9;
+  --on-accent: #ffffff; --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111315; --panel: #1a1d21; --text: #e6e8eb; --muted: #9aa3ad; --line: #2a2f35;
+    --accent: #7c96ff; --accent-soft: #23294a; --ok: #5cc27a; --ok-soft: #17301f;
+    --bad: #ff7b7b; --bad-soft: #3a1c1c; --warn: #e6b450; --code: #14171a;
+    --shadow: none; --on-accent: #0d1530;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { padding: 18px 16px 8px; min-width: 0; max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap;
+  gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+h1 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
+.chip b { color: var(--text); font-weight: 600; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
+.robots { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); align-items: start; }
+.robot-head { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.robot-name { font-size: 16px; font-weight: 600; margin: 0; word-break: break-word; }
+.sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; font-weight: 600; }
+.pill.on { background: var(--ok-soft); color: var(--ok); }
+.pill.off { background: var(--bad-soft); color: var(--bad); }
+dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0; font-size: 12px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+button, select, input, textarea { font: inherit; color: var(--text); }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button:disabled { opacity: .45; cursor: default; }
+select, input, textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; min-height: 54px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 7px; padding: 8px; margin: 8px 0 0;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow: auto; max-height: 260px; white-space: pre-wrap; word-break: break-word; }
+.resp-meta { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.resp-meta .ok { color: var(--ok); font-weight: 600; } .resp-meta .err { color: var(--bad); font-weight: 600; }
+.empty { color: var(--muted); }
+.empty ol { margin: 8px 0 0; padding-left: 20px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--code); padding: 1px 4px; border-radius: 4px; }
+.grid2 { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .grid2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+.events { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow: auto; }
+.events li { border-top: 1px solid var(--line); padding: 6px 0; font-size: 12px; }
+.events li:first-child { border-top: 0; }
+.events .t { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.events .s { color: var(--accent); margin-right: 6px; }
+.events details summary { cursor: pointer; list-style: revert; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 6px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; border-top: 0; }
+.table-wrap { overflow-x: auto; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 4px 0 10px; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.stat { font-size: 12px; display: flex; justify-content: space-between; color: var(--muted); }
+.stat b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat.warn { gap: 12px; }
+.stat.warn span { white-space: nowrap; }
+.stat.warn b { color: var(--warn); text-align: right; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin-top: 6px; }
+.err-banner { background: var(--bad-soft); color: var(--bad); border-radius: var(--radius); padding: 8px 12px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vacuula ESP32 <small id="ver"></small> <small id="credit"></small></h1>
+  <a href="/" class="chip" style="text-decoration:none"><b>Open the Vacuula app &rarr;</b></a>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <div class="err-banner" id="offline">Lost contact with the ESP32. Retrying...</div>
+
+  <section>
+    <h2>Robots</h2>
+    <div class="robots" id="robots"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Activity</h2>
+      <ul class="events" id="events"><li class="empty">Nothing yet. Robot logins, events and uploads show up here.</li></ul>
+    </section>
+    <section class="panel">
+      <h2>Server</h2>
+      <div id="server"></div>
+      <div class="links">
+        <a href="/api/cert">Download certificate</a>
+        <a href="/api/log" target="_blank">Log</a>
+        <a href="/api/server" target="_blank">/api/server</a>
+        <a href="/api/robots" target="_blank">/api/robots</a>
+        <a href="/api/debug/store" target="_blank">/api/debug/store</a>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Stored runs</h2>
+    <div class="table-wrap" id="runs"><p class="empty">No runs yet. When the robot finishes cleaning it uploads its maps here.
+      The <a href="/">Vacuula app</a> shows them on its runs page.</p></div>
+  </section>
+
+  <section class="panel">
+    <details id="logbox">
+      <summary><h2 style="display:inline">Log</h2></summary>
+      <div class="row"><button id="logrefresh">Refresh</button></div>
+      <pre id="log" style="max-height:420px"></pre>
+    </details>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtBytes = (n) => n == null ? "?" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(2) + " MB";
+const fmtDur = (s) => s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
+const fmtTime = (ts) => ts > 1700000000 ? new Date(ts * 1000).toLocaleString() : "?";
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const text = await r.text();
+  let data = text;
+  try { data = JSON.parse(text); } catch (_) {}
+  return { status: r.status, ok: r.ok, data };
+}
+
+// ---- robots ----
+const robotState = {};   // serial -> {busy, last}
+let robotsCache = {};
+
+const ACTIONS = [
+  ["Start", "start", true], ["Pause", "cleaning.pause"], ["Resume", "cleaning.resume"],
+  ["Stop", "cleaning.cancel"], ["Dock", "navigation.return_to_base"], ["Find me", "utilities.find_me"],
+  ["State", "state.show"], ["Cleaning", "cleaning.show"], ["Schedule", "scheduling.show"],
+];
+
+function robotCard(serial, r) {
+  const st = robotState[serial] || (robotState[serial] = {});
+  const link = r.link || {};
+  const conn = r.connected;
+  const id = "r_" + serial.replace(/[^A-Za-z0-9]/g, "_");
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "panel";
+    el.id = id;
+    el.innerHTML = `
+      <div class="robot-head">
+        <div><p class="robot-name"></p><div class="sub"></div></div>
+        <span class="pill"></span>
+      </div>
+      <dl class="kv"></dl>
+      <div class="row">
+        <select class="mode" title="Cleaning mode"><option>auto</option><option>eco</option><option>turbo</option><option>max</option></select>
+        <select class="nav" title="Navigation"><option>normal</option><option>gentle</option></select>
+      </div>
+      <div class="row actions">${ACTIONS.map(([label, ab, primary]) =>
+        `<button data-ab="${ab}" class="${primary ? "primary" : ""}">${label}</button>`).join("")}</div>
+      <details class="raw"><summary class="sub" style="cursor:pointer;margin-top:10px">Raw command / rename</summary>
+        <textarea spellcheck="false">{"ability": "state.show"}</textarea>
+        <div class="row"><button class="send">Send</button>
+          <input class="newname" placeholder="New name" style="flex:1;min-width:120px"><button class="rename">Rename</button></div>
+      </details>
+      <div class="out"></div>`;
+    el.querySelectorAll(".actions button").forEach((b) => b.addEventListener("click", () => {
+      const ab = b.dataset.ab;
+      if (ab === "start") {
+        const settings = { mode: el.querySelector(".mode").value, navigation_mode: el.querySelector(".nav").value };
+        sendCmd(serial, { ability: "cleaning.start", runs: [{ map: null, settings }] });
+      } else sendCmd(serial, { ability: ab });
+    }));
+    el.querySelector(".send").addEventListener("click", () => {
+      let body;
+      try { body = JSON.parse(el.querySelector("textarea").value); }
+      catch (e) { st.last = { status: 0, ms: 0, data: "Not valid JSON: " + e.message }; render(); return; }
+      sendCmd(serial, body);
+    });
+    el.querySelector(".rename").addEventListener("click", async () => {
+      const name = el.querySelector(".newname").value.trim();
+      if (!name) return;
+      await api(`/api/robot/${encodeURIComponent(serial)}`, { method: "POST", body: JSON.stringify({ name }) });
+      el.querySelector(".newname").value = "";
+      refreshRobots();
+    });
+  }
+  el.querySelector(".robot-name").textContent = r.name || serial;
+  el.querySelector(".sub").textContent = `serial ${serial}` + (r.label_serial ? ` · label ${r.label_serial}` : "");
+  const pill = el.querySelector(".pill");
+  pill.textContent = conn ? "Connected" : "Offline";
+  pill.className = "pill " + (conn ? "on" : "off");
+  el.querySelector(".kv").innerHTML = conn ? `
+      <dt>IP</dt><dd>${esc(link.ip)}</dd>
+      <dt>Connected</dt><dd>${fmtDur(link.connected_for_s || 0)}</dd>
+      <dt>Last heard</dt><dd>${link.last_rx_s_ago ?? "?"}s ago · ${link.heartbeats_rx ?? 0} heartbeats</dd>
+      <dt>TLS</dt><dd>${esc(link.tls)}</dd>` : `<dt>Status</dt><dd>Not connected. It will appear here when it connects.</dd>`;
+  el.querySelectorAll("button").forEach((b) => {
+    if (b.classList.contains("rename")) return;
+    b.disabled = !conn || !!st.busy;
+  });
+  const out = el.querySelector(".out");
+  if (st.busy) out.innerHTML = `<div class="resp-meta">Waiting for the robot (${esc(st.busy)})...</div>`;
+  else if (st.last) {
+    const l = st.last;
+    out.innerHTML = `<div class="resp-meta"><span class="${l.status >= 200 && l.status < 300 ? "ok" : "err"}">${l.status || "error"}</span>
+      · ${esc(l.ability)} · ${l.ms} ms</div><pre>${esc(typeof l.data === "string" ? l.data : JSON.stringify(l.data, null, 2))}</pre>`;
+  } else out.innerHTML = "";
+  return el;
+}
+
+async function sendCmd(serial, body) {
+  const st = robotState[serial];
+  st.busy = body.ability || "command";
+  render();
+  const t0 = performance.now();
+  try {
+    const r = await api(`/api/robot/${encodeURIComponent(serial)}/command`, { method: "POST", body: JSON.stringify(body) });
+    st.last = { status: r.status, data: r.data, ability: body.ability, ms: Math.round(performance.now() - t0) };
+  } catch (e) {
+    st.last = { status: 0, data: String(e), ability: body.ability, ms: Math.round(performance.now() - t0) };
+  }
+  st.busy = null;
+  render();
+}
+
+function render() {
+  const box = $("#robots");
+  const serials = Object.keys(robotsCache);
+  if (!serials.length) {
+    box.innerHTML = `<div class="panel empty">No robots yet.
+      <ol>
+        <li>Install this server's certificate on the robot (<a href="/api/cert">download</a>), or reuse the certificate your existing Vacuula server uses.</li>
+        <li>Point the robot at <code id="addr">this ESP32</code>, port <code id="gport">3443</code>.</li>
+        <li>Reboot the robot. It shows up here within a few seconds of connecting.</li>
+      </ol></div>`;
+    if (window.__status) { $("#addr").textContent = window.__status.ip; $("#gport").textContent = window.__status.gen4_port; }
+    return;
+  }
+  const empty = box.querySelector(".empty");
+  if (empty) empty.remove();
+  serials.sort().forEach((s) => box.appendChild(robotCard(s, robotsCache[s])));
+  [...box.children].forEach((c) => { if (!serials.some((s) => c.id === "r_" + s.replace(/[^A-Za-z0-9]/g, "_"))) c.remove(); });
+}
+
+async function refreshRobots() {
+  const r = await api("/api/debug/robots");
+  if (r.ok) { robotsCache = r.data; render(); }
+}
+
+// ---- events ----
+let nextEvent = 0;
+const robotName = (s) => (robotsCache[s] && robotsCache[s].name) || s;
+async function refreshEvents() {
+  const r = await api("/api/debug/events?since=" + nextEvent);
+  if (!r.ok) return;
+  const list = $("#events");
+  if (r.data.events.length && list.querySelector(".empty")) list.innerHTML = "";
+  let sawRun = false;
+  for (const e of r.data.events) {
+    const li = document.createElement("li");
+    const t = e.ts > 1700000000 ? new Date(e.ts * 1000).toLocaleTimeString() : "";
+    if (e.note !== undefined) {
+      li.innerHTML = `<span class="t">${t}</span><span class="s">${esc(robotName(e.serial))}</span>${esc(e.note)}`;
+      if (/^run /.test(e.note)) sawRun = true;
+    } else {
+      const body = e.data && e.data.body;
+      const summary = body ? Object.entries(body).slice(0, 4).map(([k, v]) => `${k}=${typeof v === "object" ? "{…}" : v}`).join(" ") : "event";
+      li.innerHTML = `<details><summary><span class="t">${t}</span><span class="s">${esc(robotName(e.serial))}</span>${esc(summary)}</summary>
+        <pre>${esc(JSON.stringify(e.data, null, 2))}</pre></details>`;
+    }
+    list.prepend(li);
+  }
+  while (list.children.length > 120) list.lastChild.remove();
+  nextEvent = r.data.next;
+  if (sawRun) refreshRuns();
+}
+
+// ---- runs ----
+async function refreshRuns() {
+  const rows = [];
+  for (const serial of Object.keys(robotsCache)) {
+    const [runs, maps] = await Promise.all([api(`/api/robot/${encodeURIComponent(serial)}/runs`),
+                                            api(`/api/robot/${encodeURIComponent(serial)}/maps`)]);
+    if (!runs.ok || !Array.isArray(runs.data)) continue;
+    const kept = new Set((Array.isArray(maps.data) ? maps.data : []).map((m) => m.id));
+    for (const run of runs.data) rows.push({ serial, run, kept: kept.has(run.id) });
+  }
+  if (!rows.length) return;
+  rows.sort((a, b) => String(b.run.timing?.end ?? "").localeCompare(String(a.run.timing?.end ?? "")));
+  const html = rows.map(({ serial, run, kept }) => {
+    const base = `/api/debug/mapfile/${encodeURIComponent(serial)}/${encodeURIComponent(run.id)}/`;
+    const end = run.timing?.end ? new Date(run.timing.end).toLocaleString() : "?";
+    return `<tr><td>${esc(end)}</td><td>${esc(robotName(serial))}</td>
+      <td>${esc(run.started_by ?? "")}${run.cleaning_complete === false ? " (incomplete)" : ""}</td>
+      <td>${esc(run.battery_consumed ?? "?")}%</td><td>${kept ? "in maps list" : ""}</td>
+      <td><a href="${base}floor">floor</a> &middot; <a href="${base}path">path</a></td></tr>`;
+  }).join("");
+  $("#runs").innerHTML = `<table><thead><tr><th>Finished</th><th>Robot</th><th>Started by</th><th>Battery</th><th>Kept</th><th>Map files (.pgm.nz)</th></tr></thead><tbody>${html}</tbody></table>`;
+}
+
+// ---- server ----
+async function refreshStatus() {
+  const r = await api("/api/debug/status");
+  if (!r.ok) throw new Error("status " + r.status);
+  const s = (window.__status = r.data);
+  $("#ver").textContent = "v" + s.firmware;
+  const credit = $("#credit");
+  if (s.port_url) {
+    credit.innerHTML = `<a href="${esc(s.port_url)}" target="_blank" rel="noopener">${esc(s.port_credit)}</a>`;
+  } else {
+    credit.textContent = s.port_credit || "";
+  }
+  $("#chips").innerHTML = [
+    ["IP", s.ip], ["Wi-Fi", s.wifi_rssi ? s.wifi_rssi + " dBm" : "?"], ["Up", fmtDur(s.uptime_s)],
+    ["Clock", s.clock_set ? s.timezone : "not synced"], ["Robot port", s.gen4_port],
+  ].map(([k, v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join("");
+  const bar = (label, used, total) => {
+    const pct = total ? Math.min(100, (used / total) * 100) : 0;
+    return `<div class="stat"><span>${label}</span><b>${fmtBytes(used)} / ${fmtBytes(total)}</b></div><div class="bar"><span style="width:${pct.toFixed(1)}%"></span></div>`;
+  };
+  $("#server").innerHTML =
+    bar("Flash (runs, robots)", s.fs_used, s.fs_total) +
+    `<div class="stat"><span>Free RAM (lowest, largest block)</span><b>${fmtBytes(s.heap_free)} (${fmtBytes(s.heap_min_free)}, ${fmtBytes(s.heap_largest_block)})</b></div>
+     <div class="stat"><span>Free PSRAM (largest block)</span><b>${fmtBytes(s.psram_free)} (${fmtBytes(s.psram_largest_block)})</b></div>
+     <div class="stat"><span>TLS memory</span><b>${s.tls_memory === 'psram' ? 'PSRAM' : 'internal RAM'}</b></div>
+     <div class="stat"><span>Settings</span><b>${s.settings_source === 'partition' ? 'settings partition' : 'compiled in'}</b></div>
+     ${s.settings_problem ? `<div class="stat warn"><span>Not used because</span><b>${esc(s.settings_problem)}</b></div>` : ""}
+     <div class="stat"><span>Robot connections</span><b>${s.robot_sessions}</b></div>
+     ${Object.entries(s.stack_headroom || {}).filter(([, t]) => t.least_unused !== null).map(([name, t]) =>
+       `<div class="stat"><span>Stack ${esc(name.replace("_", " "))} (least unused)</span><b>${fmtBytes(t.least_unused)} of ${fmtBytes(t.stack)}</b></div>`).join("")}
+     <div class="stat"><span>Server time (UTC)</span><b>${esc(s.time.replace("T", " ").replace(/\..*/, ""))}</b></div>`;
+}
+
+async function refreshLog() {
+  const r = await fetch("/api/log");
+  const pre = $("#log");
+  pre.textContent = await r.text();
+  pre.scrollTop = pre.scrollHeight;
+}
+$("#logrefresh").addEventListener("click", refreshLog);
+$("#logbox").addEventListener("toggle", (e) => { if (e.target.open) refreshLog(); });
+
+let ticks = 0;
+async function tick() {
+  try {
+    await refreshStatus();
+    await refreshRobots();
+    await refreshEvents();
+    if (ticks % 10 === 0) await refreshRuns();
+    $("#offline").style.display = "none";
+  } catch (e) {
+    $("#offline").style.display = "block";
+  }
+  ticks++;
+  setTimeout(tick, 3000);
+}
+tick();
+</script>
+</body>
+</html>

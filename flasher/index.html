@@ -1,0 +1,253 @@
+<!doctype html>
+<!--
+  Vacuula ESP32 flasher
+
+  Author: Aigis (P.R_Aigis), 2026
+  Port of Vacuula (github.com/vacuula/vacuula) by Philip and Jairo, AGPL-3.0
+
+  Puts the Vacuula ESP32 firmware and its settings on a board, from the
+  browser, over Web Serial. Plain HTML, CSS and JavaScript modules, no
+  build step for the page itself; see README.md in this folder.
+
+  The page loads nothing from other sites, and the content security
+  policy below holds it to that: scripts, styles and requests are this
+  page's own files only.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Vacuula ESP32 flasher</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <p class="kicker">Vacuula <b>/</b> ESP32</p>
+        <h1>Flasher</h1>
+        <p class="sub">Firmware and settings for a Vacuula board, written from this browser.</p>
+        <p><span id="version" class="tag">loading</span></p>
+      </header>
+
+      <!-- Shown instead of the steps when this browser can't do Web Serial -->
+      <section id="unsupported" class="step" hidden>
+        <h2><span class="number">!!</span>This browser can't reach the board</h2>
+        <p>
+          Writing to a board needs Web Serial, which desktop Chrome, Edge and Opera have, and the page has to be
+          opened from <code>https://</code> or <code>http://localhost</code>. Firefox and Safari don't have it.
+        </p>
+      </section>
+
+      <fieldset id="page">
+        <!-- ---------------------------------------------------------- 1 -->
+        <section id="step-connect" class="step" hidden>
+          <h2><span class="number">01</span>Connect</h2>
+          <ol class="steps">
+            <li>Plug the board in by its <b>USB</b> port (on a DevKitC, the one marked USB, not COM or UART).</li>
+            <li>Press Connect and pick the board in the list (USB JTAG/serial debug unit, or a new COM port).</li>
+            <li>
+              If it doesn't answer: hold <kbd>BOOT</kbd>, tap <kbd>RST</kbd>, let go of <kbd>BOOT</kbd>, and connect
+              again. That starts the board in download mode.
+            </li>
+          </ol>
+          <div class="actions">
+            <button id="connect" class="primary">Connect</button>
+          </div>
+          <p id="connect-status" class="status" hidden></p>
+        </section>
+
+        <!-- ---------------------------------------------------------- 2 -->
+        <section id="step-board" class="step" hidden>
+          <h2><span class="number">02</span>The board</h2>
+          <table id="board-facts" class="facts"></table>
+          <p id="board-warning" class="status" hidden></p>
+          <div class="actions">
+            <button id="backup-current" class="quiet" hidden>Save a backup of its certificate</button>
+          </div>
+
+          <h3>What to do</h3>
+          <div id="actions" class="choices"></div>
+          <div class="actions">
+            <button id="choose-action" class="primary">Continue</button>
+          </div>
+        </section>
+
+        <!-- ---------------------------------------------------------- 3 -->
+        <section id="step-settings" class="step" hidden>
+          <h2><span class="number">03</span>Settings</h2>
+          <p id="settings-why" class="note" hidden>
+            The board has no settings of its own yet. Its old firmware had them compiled in, and this one has nothing
+            compiled in, so it needs them here.
+          </p>
+          <form id="settings-form" novalidate>
+            <h3>Wi-Fi</h3>
+            <p class="hint">The ESP32 only sees 2.4 GHz networks.</p>
+            <label class="field">
+              <span>Network name</span>
+              <input name="wifi_ssid" autocomplete="off" spellcheck="false" />
+              <small class="problem" data-for="wifi_ssid" hidden></small>
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input name="wifi_password" type="password" autocomplete="off" spellcheck="false" />
+              <small class="problem" data-for="wifi_password" hidden></small>
+            </label>
+            <label class="check">
+              <input name="show_passwords" type="checkbox" />
+              Show password
+            </label>
+
+            <h3>Board</h3>
+            <label class="field">
+              <span>Name</span>
+              <input name="hostname" autocomplete="off" spellcheck="false" />
+              <small class="hint">The web page is also at http://<i>name</i>.local/</small>
+              <small class="problem" data-for="hostname" hidden></small>
+            </label>
+            <label class="field">
+              <span>Timezone</span>
+              <select name="timezone"></select>
+              <small class="hint">Guessed from this computer. The robots use it for their schedules.</small>
+              <small class="problem" data-for="timezone" hidden></small>
+              <small class="problem" data-for="timezone_posix" hidden></small>
+            </label>
+
+            <h3>Certificate</h3>
+            <p class="hint">The robots talk to the board over TLS, with this certificate.</p>
+            <div class="choices compact">
+              <label class="choice">
+                <input name="certificate_source" type="radio" value="keep" />
+                <b>Keep the current one</b>
+              </label>
+              <label class="choice">
+                <input name="certificate_source" type="radio" value="new" />
+                <b>Make a new one</b>
+              </label>
+              <label class="choice">
+                <input name="certificate_source" type="radio" value="files" />
+                <b>Use my own files</b>
+              </label>
+            </div>
+            <p id="certificate-note" class="note"></p>
+            <div id="certificate-files" hidden>
+              <label class="field">
+                <span>Certificate and key files</span>
+                <input name="certificate_files" type="file" multiple accept=".pem,.crt,.cer,.key,.txt" />
+                <small class="problem" data-for="certificate_files" hidden></small>
+              </label>
+              <p id="certificate-files-status" class="status" hidden></p>
+            </div>
+
+            <details class="more">
+              <summary>Advanced</summary>
+              <label class="check">
+                <input name="static" type="checkbox" />
+                Fixed IP address (otherwise the router assigns one)
+              </label>
+              <div id="static-fields" class="grid" hidden>
+                <label class="field">
+                  <span>IP address</span>
+                  <input name="static_ip" inputmode="decimal" autocomplete="off" placeholder="192.168.1.50" />
+                  <small class="problem" data-for="static_ip" hidden></small>
+                </label>
+                <label class="field">
+                  <span>Gateway</span>
+                  <input name="gateway" inputmode="decimal" autocomplete="off" placeholder="192.168.1.1" />
+                  <small class="problem" data-for="gateway" hidden></small>
+                </label>
+                <label class="field">
+                  <span>Subnet mask</span>
+                  <input name="subnet" inputmode="decimal" autocomplete="off" placeholder="255.255.255.0" />
+                  <small class="problem" data-for="subnet" hidden></small>
+                </label>
+                <label class="field">
+                  <span>DNS server (optional)</span>
+                  <input name="dns" inputmode="decimal" autocomplete="off" placeholder="192.168.1.1" />
+                  <small class="problem" data-for="dns" hidden></small>
+                </label>
+              </div>
+              <label class="field">
+                <span>Extra host names (optional)</span>
+                <input name="extra_hosts" autocomplete="off" spellcheck="false" placeholder="vacuum.example.com" />
+                <small class="hint">
+                  Names the web page may be opened by, besides IP addresses and .local or .lan names. Comma separated.
+                </small>
+                <small class="problem" data-for="extra_hosts" hidden></small>
+              </label>
+            </details>
+
+            <div class="actions">
+              <button type="submit" class="primary">Continue</button>
+            </div>
+            <p id="settings-status" class="status" hidden></p>
+          </form>
+        </section>
+
+        <!-- ---------------------------------------------------------- 4 -->
+        <section id="step-write" class="step" hidden>
+          <h2><span class="number">04</span>Write: <span id="write-title"></span></h2>
+          <ul id="write-list" class="plan"></ul>
+          <label id="write-warning" class="check warning" hidden>
+            <input id="write-confirm" type="checkbox" />
+            <span id="write-confirm-text"></span>
+          </label>
+          <div class="actions">
+            <button id="write-back" class="quiet">Back</button>
+            <button id="write-start" class="primary">Write</button>
+          </div>
+          <progress id="write-progress" max="1" value="0"></progress>
+          <p class="hint">Keep this tab open and the board plugged in until it says done.</p>
+          <p id="write-status" class="status" hidden></p>
+        </section>
+
+        <!-- ---------------------------------------------------------- 5 -->
+        <section id="step-done" class="step" hidden>
+          <h2><span class="number">05</span>Done</h2>
+          <p id="done-status" class="status" hidden></p>
+          <p id="done-address" hidden>
+            <a id="done-link" target="_blank" rel="noopener"></a> <span id="done-alias" class="hint"></span>
+          </p>
+          <pre id="boot-log" class="console" aria-label="The board's log"></pre>
+          <div class="actions">
+            <button id="listen-again" class="quiet" hidden>Pick the port again</button>
+            <button id="backup-new" class="quiet" hidden>Save a backup of the new certificate</button>
+            <button id="start-over" class="quiet">Start over</button>
+          </div>
+          <p class="hint">
+            If the board doesn't restart on its own, press its <kbd>RST</kbd> button. Brand-new boards often stay in
+            download mode after their very first flash; the log appears here once it restarts.
+          </p>
+          <p class="hint">
+            Next, point the robots at the board: see "Pointing a robot at it" in the
+            <a href="https://github.com/AegisX86/vacuula-ESP32#readme" target="_blank" rel="noopener">README</a>.
+          </p>
+        </section>
+      </fieldset>
+
+      <details class="log">
+        <summary>Log</summary>
+        <pre id="log-text" class="console"></pre>
+      </details>
+
+      <footer>
+        <p>
+          Runs in this browser only. Nothing is stored or sent anywhere; your Wi-Fi password and the certificate's
+          private key go to the board and nowhere else.
+        </p>
+        <p>
+          Vacuula ESP32 and this flasher by
+          <a href="https://github.com/AegisX86" rel="noopener">Aigis (P.R_Aigis)</a>, AGPL-3.0:
+          <a href="https://github.com/AegisX86/vacuula-ESP32" rel="noopener">source and instructions</a>. A port of
+          <a href="https://github.com/vacuula/vacuula" rel="noopener">Vacuula</a> by Philip and Jairo. Uses
+          <a href="vendor/README.md">esptool-js and @peculiar/x509</a>.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

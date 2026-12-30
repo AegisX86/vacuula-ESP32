@@ -1,0 +1,515 @@
+/*
+ * Vacuula ESP32 flasher, styles
+ *
+ * Author: Aigis (P.R_Aigis), 2026
+ *
+ * Dark, quiet, monospace. One accent colour, used for what can be acted
+ * on (buttons, links, the chosen option) and for step numbers, so the eye
+ * lands on the next thing to do. Small labels are upper case and spaced
+ * out so they read as labels, apart from the text they introduce.
+ *
+ * No web fonts and no images: the page is a tool, and it should look the
+ * same opened from a USB stick with no network.
+ */
+
+/* ---------------------------------------------------------------- colours */
+
+:root {
+  --background: #0a0a0b;
+  --panel: #101012;
+  --ink: #d6d6d9; /* body text */
+  --muted: #8a8a93; /* labels, hints */
+  --dim: #6b6b7a; /* footers, console text */
+  --line: #232329; /* borders */
+  --line-strong: #6f6f82; /* borders on hover */
+  --accent: #c17ce0;
+  --accent-bright: #dcb0f0;
+
+  /* Status lines. Muted, so a warning informs rather than alarms */
+  --good: #9fd3a8;
+  --warn: #e6c27a;
+  --bad: #ee8f9c;
+
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------- base */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* Respects the browser's text size, up to a point */
+  font-size: min(100%, 18px);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+body.busy {
+  cursor: progress;
+}
+
+::selection {
+  background: var(--accent);
+  color: #000;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover,
+a:focus-visible {
+  color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+code,
+kbd {
+  font-family: inherit;
+  color: var(--accent-bright);
+}
+
+kbd {
+  border: 1px solid var(--line-strong);
+  padding: 0 0.35em;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 20px 64px;
+}
+
+/* ----------------------------------------------------------------- header */
+
+header {
+  padding: 72px 0 24px;
+}
+
+.kicker {
+  margin: 0 0 0.6em;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.kicker b {
+  color: var(--accent);
+  font-weight: 400;
+}
+
+h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.sub {
+  margin: 0.8em 0 0;
+  color: var(--muted);
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 0.6em;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+}
+
+/* ------------------------------------------------------------------ steps */
+
+/* The steps' wrapper only exists to be disabled while the board is busy */
+#page {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.step {
+  padding: 28px 0 8px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 16px;
+}
+
+h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 1.2em;
+  margin: 0 0 1.2em;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+
+h2 .number {
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+
+h3 {
+  margin: 2em 0 0.6em;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+p {
+  margin: 0.6em 0;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.steps li {
+  margin: 0.4em 0;
+}
+
+.steps li::marker {
+  color: var(--accent);
+}
+
+.hint,
+.note {
+  color: var(--muted);
+}
+
+small.hint {
+  display: block;
+  margin-top: 0.3em;
+  font-size: 0.75rem;
+}
+
+/* ------------------------------------------------------------ board facts */
+
+.facts {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.facts th,
+.facts td {
+  padding: 0.35em 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.facts th {
+  width: 9em;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- choices */
+
+.choices {
+  display: grid;
+  gap: 8px;
+}
+
+.choices.compact {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.8em;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.choice:hover {
+  border-color: var(--line-strong);
+}
+
+.choice:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.choice:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.choice b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.choice span {
+  grid-column: 2;
+  color: var(--muted);
+}
+
+input[type="radio"],
+input[type="checkbox"],
+progress {
+  accent-color: var(--accent);
+}
+
+/* ----------------------------------------------------------------- fields */
+
+.field {
+  display: block;
+  margin: 0.9em 0;
+}
+
+.field > span {
+  display: block;
+  margin-bottom: 0.3em;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+input:not([type="radio"], [type="checkbox"]),
+select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+
+input:not([type="radio"], [type="checkbox"]):focus,
+select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+input::placeholder {
+  color: var(--dim);
+}
+
+input[type="file"] {
+  padding: 6px;
+}
+
+.check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin: 0.6em 0;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  column-gap: 16px;
+}
+
+.problem {
+  display: block;
+  margin-top: 0.3em;
+  color: var(--bad);
+  font-size: 0.75rem;
+}
+
+details.more {
+  margin-top: 2em;
+}
+
+details > summary {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+details > summary:hover {
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 1.4em 0 0.8em;
+}
+
+button {
+  padding: 8px 18px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--ink);
+}
+
+button.primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button.primary:hover {
+  background: var(--accent);
+  color: #000;
+}
+
+button.quiet {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+button.quiet:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+button:disabled,
+button:disabled:hover {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------- write and status */
+
+.plan {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  padding: 0.35em 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan li::before {
+  content: "> ";
+  color: var(--accent);
+}
+
+.warning {
+  margin-top: 1.2em;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  color: var(--warn);
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 1em 0 0.4em;
+  border: 0;
+  background: var(--line);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.status {
+  padding: 0.4em 0 0.4em 0.9em;
+  border-left: 2px solid var(--line-strong);
+}
+
+.status.good {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.status.warn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.status.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* ------------------------------------------------------------ the consoles */
+
+.console {
+  max-height: 20rem;
+  margin: 1em 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--dim);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.console:empty {
+  display: none;
+}
+
+details.log {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* ----------------------------------------------------------------- footer */
+
+footer {
+  margin-top: 40px;
+  color: var(--dim);
+  font-size: 0.75rem;
+}

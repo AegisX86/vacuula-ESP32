@@ -1,0 +1,120 @@
+# Vacuula ESP32, publish the web flasher
+#
+# Author: Aigis (P.R_Aigis), 2026
+#
+# Publishing a release on GitHub starts this. It builds the release firmware
+# from the release's tag, packages it for the flasher, and puts the flasher
+# on GitHub Pages. The firmware people install from the page is therefore
+# always built from the public source under that tag, and no build output
+# has to be kept in git.
+#
+# Set up once, in the repository's settings:
+#
+#   Pages         > Source: GitHub Actions
+#   Environments  > github-pages > Deployment branches and tags
+#                 > Add rule > Tag, name pattern: v*
+#
+# The second one is needed because GitHub only lets the main branch publish
+# to Pages by default, and a release runs from its tag.
+#
+# For each release: set FIRMWARE_VERSION in include/config.h, push, then
+# publish a release with the matching tag (0.4.1 needs v0.4.1).
+#
+# It can also be started by hand (Actions > Publish the flasher > Run
+# workflow), for example to publish again after changing only the page. That
+# builds whatever branch or tag is chosen there.
+
+name: Publish the flasher
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# Read the code and nothing else; the deploy job asks for what it needs
+permissions:
+  contents: read
+
+# One at a time. A run that has started is left to finish, so the page is
+# never left half published.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the firmware and the page
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The page shows FIRMWARE_VERSION, so a forgotten version bump would
+      # offer people the wrong number
+      - name: Check that the tag matches the firmware version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n 's/^#define FIRMWARE_VERSION "\(.*\)"$/\1/p' include/config.h)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag is $TAG but include/config.h says $version, so the tag should be v$version"
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # pioarduino's build of PlatformIO, made for the ESP32 platform that
+      # platformio.ini uses
+      - name: Build the release firmware
+        run: |
+          pip install pioarduino==6.2.2
+          pio run -e esp32s3_n16r8_release
+
+      # Refuses a build with a private key or a password in it
+      - name: Package it for the flasher
+        run: python tools/package_release.py esp32s3_n16r8_release
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Build the flasher's libraries
+        working-directory: flasher
+        run: |
+          npm ci
+          npm run vendor
+
+      # Only what the page uses, so nothing from node_modules is published
+      - name: Collect the page
+        run: |
+          mkdir site
+          cp -r flasher/index.html flasher/style.css flasher/js flasher/vendor flasher/firmware site/
+
+      - name: Hand it to the deploy job
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Put it on GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write # publish to Pages
+      id-token: write # prove to Pages that this workflow sent it
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,16 @@
+{
+  "name": "vacuula-esp32-flasher",
+  "private": true,
+  "description": "Builds the two library files the flasher uses into vendor/. See README.md.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "vendor": "node build-vendor.mjs"
+  },
+  "devDependencies": {
+    "@peculiar/x509": "3.1.0",
+    "esbuild": "0.28.2",
+    "esptool-js": "0.7.1",
+    "reflect-metadata": "0.2.2"
+  }
+}
